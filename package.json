@@ -1,0 +1,10 @@
+{
+  "name": "schemasmith",
+  "version": "1.0.0",
+  "description": "JSON to TypeScript, Python Pydantic, Go, SQL, JSON Schema and Mock data generator with community schema hub",
+  "private": true,
+  "scripts": {
+    "test": "node tests/core.test.cjs"
+  },
+  "license": "MIT"
+}

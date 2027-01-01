@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SchemaSmith · JSON 模型与 Mock 工厂</title>
+  <meta name="description" content="粘贴接口 JSON 一键生成 TypeScript 类型、Python Pydantic 模型、Go 结构体、JSON Schema 与 SQL 建表语句，附带种子的批量仿真 Mock 数据生成器和开发者共享模板库。" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%230c1420'/><text x='12' y='42' font-size='30' font-family='monospace' fill='%2334d399' font-weight='bold'>{ }</text></svg>" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo-box">{ }</div>
+      <div>
+        <h1>SCHEMASMITH <span class="brand-sub">JSON 模型与 Mock 工厂</span></h1>
+        <p class="muted">粘贴接口 JSON → TypeScript / Python Pydantic / Go / SQL / JSON Schema / Mock 数据 · 纯本地运行不上传数据</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <nav class="tabs">
+        <button class="tab active" data-tab="workbench">⚡ 转换工作台</button>
+        <button class="tab" data-tab="plaza">🌐 Schema 模板广场 <span id="plaza-badge" class="badge">…</span></button>
+      </nav>
+      <a class="btn btn-ghost" href="https://github.com/HONG0430i/schemasmith" target="_blank" rel="noopener">GitHub ↗</a>
+    </div>
+  </header>
+
+  <main>
+    <!-- Workbench -->
+    <div id="view-workbench" class="grid-2">
+      <section class="card input-card">
+        <div class="card-bar">
+          <b>输入 JSON</b>
+          <div class="row-actions">
+            <select id="sample-select" class="select">
+              <option value="">📚 载入示例…</option>
+              <option value="page">统一分页响应（含用户与订单）</option>
+              <option value="webhook">GitHub Push Webhook 精简结构</option>
+              <option value="iot">IoT 传感器遥测数据</option>
+            </select>
+            <button id="btn-format" class="btn btn-xs">格式化</button>
+            <button id="btn-minify" class="btn btn-xs">压缩</button>
+          </div>
+        </div>
+        <div class="meta-row">
+          <label>模型名 <input id="root-name" class="input" value="ApiResponse" maxlength="40" /></label>
+          <label>表名 <input id="table-name" class="input" value="biz_record" maxlength="40" /></label>
+          <div class="row-actions right-push">
+            <input type="file" id="file-input" accept=".json,application/json" class="hidden" />
+            <button id="btn-upload" class="btn btn-xs">📂 导入 .json</button>
+            <button id="btn-share-link" class="btn btn-xs btn-gold">🔗 复制分享链接</button>
+          </div>
+        </div>
+        <div class="editor-wrap">
+          <textarea id="json-input" class="code-editor" spellcheck="false" placeholder='粘贴任意 JSON，例如：{"id": 1, "user": {"name": "小林", "tags": ["a"]}}'></textarea>
+        </div>
+        <div class="status-bar">
+          <span id="json-status" class="status-ok">等待解析…</span>
+          <div class="row-actions">
+            <button id="btn-publish-schema" class="btn btn-xs">📮 分享到模板广场</button>
+            <button id="btn-download-input" class="btn btn-xs btn-ghost">⬇ 下载 JSON</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card output-card">
+        <div class="out-tabs-bar">
+          <div class="out-tabs">
+            <button class="otab active" data-out="ts">TypeScript</button>
+            <button class="otab" data-out="py">Python Pydantic</button>
+            <button class="otab" data-out="go">Go Struct</button>
+            <button class="otab" data-out="sql">SQL 建表</button>
+            <button class="otab" data-out="schema">JSON Schema</button>
+            <button class="otab" data-out="mock">🎲 Mock 数据</button>
+          </div>
+          <div class="row-actions">
+            <button id="btn-copy-out" class="btn btn-xs btn-primary">📋 复制代码</button>
+            <button id="btn-dl-out" class="btn btn-xs">⬇ 下载文件</button>
+          </div>
+        </div>
+
+        <div id="mock-toolbar" class="mock-toolbar hidden">
+          <label>条数 <input id="mock-count" type="number" min="1" max="500" value="5" class="input tiny" /></label>
+          <label>种子 <input id="mock-seed" type="number" value="42" class="input tiny" /></label>
+          <button id="btn-mock-reroll" class="btn btn-xs">🎲 换个随机种子</button>
+          <button id="btn-mock-server" class="btn btn-xs btn-gold" title="下载一个零依赖 Node 脚本，运行后通过 http://localhost:3000/api 提供这份 Mock 数据（自带跨域头）">🚀 下载本地 Mock 服务器脚本 (.js)</button>
+        </div>
+
+        <pre id="output-code" class="output-pre"><code id="code-text"></code></pre>
+        <div class="status-bar muted">
+          <span id="out-meta">0 行</span>
+          <span>生成在浏览器本地完成，接口报文隐私不会上传到任何服务器</span>
+        </div>
+      </section>
+    </div>
+
+    <!-- Plaza -->
+    <div id="view-plaza" class="hidden">
+      <div class="card plaza-head">
+        <div>
+          <h2>开发者共享 Schema 模板广场</h2>
+          <p class="muted">所有模板都来自本仓库 GitHub Issues 中带有 <code>schema</code> 标签的帖子，任何人都能发布和讨论常用接口的数据结构。</p>
+        </div>
+        <div class="row-actions">
+          <button id="btn-refresh-plaza" class="btn btn-xs">🔄 刷新列表</button>
+          <a class="btn btn-xs btn-primary" href="https://github.com/HONG0430i/schemasmith/issues/new?labels=schema" target="_blank" rel="noopener">去 GitHub 发布模板 ↗</a>
+        </div>
+      </div>
+      <div id="plaza-list" class="plaza-grid"></div>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <span>SchemaSmith · 纯前端零依赖 · 兼容本地文件直接双击运行 · MIT 开源</span>
+    <span>如有合作请联系 <a href="mailto:2946087251@qq.com">2946087251@qq.com</a></span>
+  </footer>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script defer src="./js/core.js"></script>
+  <script defer src="./js/app.js"></script>
+</body>
+</html>
