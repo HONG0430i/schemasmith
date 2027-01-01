@@ -295,17 +295,44 @@
   }
 
   async function loadPlaza(force) {
+    const CACHE_KEY = 'ss_plaza_cache_v2';
+    const TTL = 15 * 60 * 1000;
     if (!force && plazaItems.length) return renderPlaza();
+    if (!force) {
+      try {
+        const c = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
+        if (c && Array.isArray(c.items) && c.items.length && Date.now() - c.at < TTL) {
+          plazaItems = c.items;
+          $('plaza-badge').textContent = String(plazaItems.length);
+          renderPlaza();
+          return;
+        }
+      } catch {}
+    }
     const box = $('plaza-list');
     box.innerHTML = '<div class="muted">正在从 GitHub Issues 拉取模板…</div>';
     try {
-      const r = await fetch(`https://api.github.com/repos/${REPO}/issues?labels=schema&state=all&per_page=80`, { headers: { Accept: 'application/vnd.github+json' } });
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      plazaItems = parsePlazaIssues(await r.json());
+      const r = await fetch(`https://api.github.com/repos/${REPO}/issues?state=all&per_page=100`, { headers: { Accept: 'application/vnd.github+json' } });
+      if (!r.ok) throw new Error('HTTP ' + r.status + (r.status === 403 || r.status === 429 ? '（GitHub 匿名 API 配额受限）' : ''));
+      const raw = await r.json();
+      const filtered = (Array.isArray(raw) ? raw : []).filter((it) => !it.pull_request && (it.labels || []).some((l) => (typeof l === 'string' ? l : l.name) === 'schema'));
+      plazaItems = parsePlazaIssues(filtered);
+      try { localStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), items: plazaItems })); } catch {}
       $('plaza-badge').textContent = String(plazaItems.length);
       renderPlaza();
     } catch (e) {
-      box.innerHTML = `<div class="muted">拉取失败：${esc(e.message)}，可点右上角「刷新列表」重试。</div>`;
+      let cached = null;
+      try { cached = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null'); } catch {}
+      const itemsToShow = (plazaItems && plazaItems.length) ? plazaItems : (cached && cached.items ? cached.items : []);
+      const webUrl = `https://github.com/${REPO}/issues?q=is%3Aissue+label%3Aschema`;
+      if (itemsToShow.length) {
+        plazaItems = itemsToShow;
+        $('plaza-badge').textContent = String(plazaItems.length);
+        renderPlaza();
+        box.insertAdjacentHTML('afterbegin', `<div class="muted" style="grid-column:1/-1;padding:10px 14px;font-size:12px;background:#0d1526;border:1px solid var(--border);border-radius:10px;">⚡ 已展示本地缓存的 ${plazaItems.length} 个模板（GitHub 匿名接口配额暂时受限）。<a href="${webUrl}" target="_blank" rel="noopener">点此在 GitHub 网页直接浏览最新模板（不占接口配额）↗</a></div>`);
+      } else {
+        box.innerHTML = `<div class="muted">暂时拉取失败（${esc(e.message)}）。<a href="${webUrl}" target="_blank" rel="noopener">点此直接在 GitHub 网页浏览模板 ↗</a>，或稍后点「刷新列表」重试。</div>`;
+      }
     }
   }
 
